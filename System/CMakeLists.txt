@@ -215,6 +215,7 @@ list(APPEND SYS_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/applications/user/calc/CalcCatalog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/applications/user/calc/CalcPretty.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/applications/user/calc/CalcStorage.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/applications/system/VmBench.cpp
 )
 
 add_subdirectory(third_party/micropython)
@@ -229,7 +230,8 @@ target_link_options(sys.elf PRIVATE
     "LINKER:--stub-group-size=65536"
     "LINKER:-Map=${CMAKE_CURRENT_BINARY_DIR}/sys.map"
     "LINKER:-u,_printf_float"
-    "LINKER:-u,_scanf_float")
+    "LINKER:-u,_scanf_float"
+    "LINKER:-u,vm_bench_run_headless")
 set_property(TARGET sys.elf APPEND PROPERTY LINK_DEPENDS
     "${LINKER_SCRIPT}")
 

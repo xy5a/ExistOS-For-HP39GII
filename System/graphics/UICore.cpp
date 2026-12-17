@@ -25,6 +25,7 @@
 #include "applications/user/calc/CalcApp.h"
 #include "applications/user/surface/SurfaceApp.h"
 #include "applications/user/python/PythonApp.h"
+#include "applications/system/VmBench.h"
 
 #ifndef CONFIG_ENABLE_USB_CHARGING
 #define CONFIG_ENABLE_USB_CHARGING 0
@@ -1285,6 +1286,27 @@ static void normalizeTermPath(const char *arg, char *out, size_t max_len) {
     out[pos] = '\0';
 }
 
+
+struct BenchUiCtx {
+    SimpShell *sh;
+    UI_Display *disp;
+};
+
+static void benchUiPuts(void *ctx, const char *text) {
+    BenchUiCtx *c = static_cast<BenchUiCtx *>(ctx);
+    if (c != NULL && c->sh != NULL && text != NULL) {
+        c->sh->puts(text);
+    }
+}
+
+static void benchUiFlush(void *ctx) {
+    BenchUiCtx *c = static_cast<BenchUiCtx *>(ctx);
+    if (c != NULL && c->disp != NULL) {
+        c->disp->endFrame();
+        c->disp->beginFrame();
+    }
+}
+
 static void termExecCommand(SimpShell *sh, const char *cmdline) {
     if (sh == NULL || cmdline == NULL) return;
 
@@ -1341,7 +1363,11 @@ static void termExecCommand(SimpShell *sh, const char *cmdline) {
     if (strcmp(cmd, "help") == 0) {
         sh->puts("help clear ver free sys ps df\n"
                  "ls [dir]  cat <file>  rm <path>\n"
+                 "bench [cfg|builtin|all|cas|stress]\n"
                  "sync  reboot  off\n");
+    } else if (strcmp(cmd, "bench") == 0) {
+        BenchUiCtx bctx = { sh, uidisp };
+        (void)VmBenchRun(argbuf, benchUiPuts, benchUiFlush, &bctx, NULL);
     } else if (strcmp(cmd, "ps") == 0) {
         SystemPrintStats();
         sh->printf("Tasks: %lu (stats -> UART)\n", (unsigned long)uxTaskGetNumberOfTasks());
