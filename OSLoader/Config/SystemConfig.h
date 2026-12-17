@@ -42,6 +42,9 @@
     #define MINILZO  1      /* 2 KB Work Buffer */
     #define QUICKLZ  2      /* 60 KB Work Buffer */
     #define MEM_COMPRESSION_ALGORITHM     (MINILZO)
+    #ifndef USE_UNIFIED_POOL
+        #define USE_UNIFIED_POOL          (1)
+    #endif
 #endif
 
 /*

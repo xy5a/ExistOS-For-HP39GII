@@ -24,15 +24,23 @@
 #include "vmMgr.h"
 
 #if SEPARATE_VMM_CACHE
-    #if MEM_COMPRESSION_ALGORITHM == MINILZO
-        #include "minilzo.h"
-    #elif MEM_COMPRESSION_ALGORITHM == QUICKLZ
-        #include "quicklz.h"
+    #if USE_UNIFIED_POOL
+        #include "unified_pool.h"
+    #else
+        #if MEM_COMPRESSION_ALGORITHM == MINILZO
+            #include "minilzo.h"
+        #elif MEM_COMPRESSION_ALGORITHM == QUICKLZ
+            #include "quicklz.h"
+        #endif
+        #include "tlsf/tlsf.h"
     #endif
-    #include "tlsf/tlsf.h"
 #endif
 
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && USE_UNIFIED_POOL
+    uint32_t g_page_vrom_l2_hit_cnt = 0U;
+    bool mem_swap_enable = false;
+    static uint32_t g_vrom_start_sector = FLASH_SYSTEM_BLOCK * 64U;
+#elif SEPARATE_VMM_CACHE
     #define CACHE_IDX_NONE    (0xFFU)
     #define CACHE_FLAG_DIRTY  (1U << 0)
     #define CACHE_FLAG_HOT    (1U << 1)
@@ -152,7 +160,9 @@ extern volatile uint32_t swapping;
 
 uint8_t *VMMGR_GetCacheAddress(void)
 {
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && USE_UNIFIED_POOL
+    return upool_get_frames_base();
+#elif SEPARATE_VMM_CACHE
     return CachePageTotal;
 #else
     return CachePage;
@@ -263,7 +273,9 @@ bool vmMgr_checkAddressValid(uint32_t address, uint32_t perm)
     return vmMgr_checkUserRangeValid(address, 1U, perm);
 }
 
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && USE_UNIFIED_POOL
+/* Unified frame pool manages VROM/VRAM/ZRAM replacement internally. */
+#elif SEPARATE_VMM_CACHE
 static uint8_t lru_pop_head_to_tail_idx(CachePageInfo_t *arr, uint8_t *head, uint8_t *tail)
 {
     uint8_t cur = *head;
@@ -547,7 +559,64 @@ static void vm_post_map_sync(uint32_t va, bool is_vrom)
     mmu_drain_buffer(); /* mmu_map_page already invalidated this translation. */
 }
 
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && USE_UNIFIED_POOL
+
+static int upool_nand_read_2k_cb(uint32_t sector_2k, uint8_t *buf_2k)
+{
+    int mtd_ret = MTD_ReadPhyPage(g_vrom_start_sector + sector_2k, 0U, 2048U, buf_2k);
+    if (mtd_ret == 1) {
+        memset(buf_2k, 0xFF, 2048U);
+        return 0;
+    }
+    return mtd_ret;
+}
+
+static void upool_mmu_map_cb(uint32_t va, uint8_t *pa, bool writable, bool is_new_load)
+{
+    bool is_vrom = (va >= VM_ROM_BASE) && ((va - VM_ROM_BASE) < VM_ROM_SIZE);
+    mmu_map_page(va, (uint32_t)pa,
+                 writable ? AP_SYSRW_USRRW : AP_READONLY,
+                 VM_CACHE_ENABLE, VM_BUFFER_ENABLE);
+    if (is_new_load) {
+        vm_post_map_sync(va, is_vrom);
+    }
+}
+
+static void upool_mmu_unmap_cb(uint32_t va, bool is_vrom)
+{
+    vm_evict_unmap_va(va, is_vrom, false, is_vrom);
+}
+
+void zram_info(uint32_t *free, uint32_t *total)
+{
+    upool_stats_t st;
+    upool_get_stats(&st);
+    uint32_t max_ram_frames = UPOOL_TOTAL_FRAMES - UPOOL_MIN_VROM_FRAMES;
+    uint32_t reclaimable_vrom = (st.vrom_frames_in_use > UPOOL_MIN_VROM_FRAMES)
+                                    ? (st.vrom_frames_in_use - UPOOL_MIN_VROM_FRAMES)
+                                    : 0U;
+    uint32_t avail_frames = st.free_frames + reclaimable_vrom;
+    if (avail_frames > max_ram_frames) {
+        avail_frames = max_ram_frames;
+    }
+    if (free != NULL) {
+        *free = avail_frames * UPOOL_PAGE_SIZE;
+    }
+    if (total != NULL) {
+        *total = max_ram_frames * UPOOL_PAGE_SIZE;
+    }
+}
+
+void vmMgr_ReleaseAllPage(void)
+{
+    /* Flush all dirty lines and invalidate VIVT caches BEFORE unmapping and zeroing SRAM */
+    mmu_clean_invalidate_dcache_all();
+    mmu_invalidate_icache();
+    mmu_unmap_all_vm();
+    upool_init(upool_nand_read_2k_cb, upool_mmu_map_cb, upool_mmu_unmap_cb);
+}
+
+#elif SEPARATE_VMM_CACHE
 
 static void zram_lock(void)
 {
@@ -892,7 +961,7 @@ void vmMgr_task(void)
                     (unsigned long)currentFault.FaultMemAddr,
                     (unsigned long)currentFault.FSR);
 
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && !USE_UNIFIED_POOL
             /* An earlier queued fault may already have evicted this RAM page.
              * Restore its normal mapping and let the faulting store retry. */
             if (currentFault.FSR == FSR_DATA_WR_RDONLY &&
@@ -922,7 +991,65 @@ void vmMgr_task(void)
                     break;
                 }
 
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && USE_UNIFIED_POOL
+                switch (mapinfo->part) {
+                case MAP_PART_RAWFLASH: {
+                    uint32_t page_va = currentFault.FaultMemAddr & ~(uint32_t)(VROM_PAGE_SIZE - 1U);
+                    uint32_t rel_offset = page_va - mapinfo->VMemStartAddr;
+                    uint32_t page_idx = rel_offset / VROM_PAGE_SIZE;
+                    g_vrom_start_sector = mapinfo->PartStartSector;
+
+                    uint8_t *frame = upool_fault_vrom(page_idx);
+                    if (frame == NULL) {
+                        upool_stats_t st_err;
+                        upool_get_stats(&st_err);
+                        currentFault.FSR = (st_err.oom_events > 0U)
+                                               ? FSR_ZRAM_OOM
+                                               : FSR_NAND_IO_ERR;
+                        taskAccessFaultAddr(&currentFault,
+                                            (currentFault.FSR == FSR_ZRAM_OOM) ? "ZRAM OUT OF MEMORY" : "NAND read failed.");
+                        g_vm_in_pagefault = false;
+                        break;
+                    }
+                    g_page_vrom_fault_cnt++;
+
+                    swapping = 0U;
+                    g_vm_in_pagefault = false;
+                    if (currentFault.FaultTask != NULL) {
+                        vTaskResume(currentFault.FaultTask);
+                    }
+                    break;
+                }
+
+                case MAP_PART_FTL: {
+                    uint32_t page_va = currentFault.FaultMemAddr & ~(uint32_t)(VRAM_PAGE_SIZE - 1U);
+                    uint32_t rel_offset = page_va - mapinfo->VMemStartAddr;
+                    uint32_t page_idx = rel_offset / VRAM_PAGE_SIZE;
+
+                    uint8_t *frame = upool_fault_vram(page_idx, true);
+                    if (frame == NULL) {
+                        currentFault.FSR = FSR_ZRAM_OOM;
+                        taskAccessFaultAddr(&currentFault, "ZRAM OUT OF MEMORY");
+                        g_vm_in_pagefault = false;
+                        break;
+                    }
+                    g_page_vram_fault_cnt++;
+
+                    swapping = 0U;
+                    g_vm_in_pagefault = false;
+                    if (currentFault.FaultTask != NULL) {
+                        vTaskResume(currentFault.FaultTask);
+                    }
+                    break;
+                }
+
+                default:
+                    VM_ERR("VMMGR: Unknown map partition %d!\n", mapinfo->part);
+                    taskAccessFaultAddr(&currentFault, "Unknown map partition.");
+                    g_vm_in_pagefault = false;
+                    break;
+                }
+#elif SEPARATE_VMM_CACHE
                 switch (mapinfo->part) {
                 case MAP_PART_RAWFLASH: {
                     uint32_t page_va = currentFault.FaultMemAddr & ~(uint32_t)(VROM_PAGE_SIZE - 1U);
@@ -1292,7 +1419,20 @@ void vmMgr_task(void)
                 mapinfo = mapList_findVirtAddrInWhichMap(currentFault.FaultMemAddr);
                 if ((mapinfo != NULL) && ((mapinfo->perm & PERM_W) != 0U)) {
                     uint32_t page_va = currentFault.FaultMemAddr & ~(uint32_t)(VRAM_PAGE_SIZE - 1U);
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && USE_UNIFIED_POOL
+                    uint32_t page_idx = (page_va - VM_RAM_BASE) / VRAM_PAGE_SIZE;
+                    uint8_t *frame = upool_fault_vram(page_idx, true);
+                    if (frame != NULL) {
+                        upool_stats_t st_after;
+                        upool_get_stats(&st_after);
+                        g_page_vram_fault_cnt = st_after.vram_hard_faults;
+                        swapping = 0U;
+                        g_vm_in_pagefault = false;
+                        if (currentFault.FaultTask != NULL) {
+                            vTaskResume(currentFault.FaultTask);
+                        }
+                    } else {
+#elif SEPARATE_VMM_CACHE
                     uint8_t gotIdx = vram_lookup_idx(page_va);
                     if (gotIdx != CACHE_IDX_NONE) {
                         /* The resident page becomes authoritative until eviction.
@@ -1382,7 +1522,7 @@ void vmMgr_init(void)
         VM_ERR("FATAL: PageFaultQueue creation failed!\n");
     }
 
-#if SEPARATE_VMM_CACHE
+#if SEPARATE_VMM_CACHE && !USE_UNIFIED_POOL
     zram_mutex = xSemaphoreCreateMutex();
 #endif
 
