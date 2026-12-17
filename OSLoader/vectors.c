@@ -246,6 +246,12 @@ void arm_do_dab(uint32_t *pRegFram)
     __asm volatile("mrc p15, 0, %0, c6, c0, 0" : "=r"(far_val));
     __asm volatile("mrc p15, 0, %0, c5, c0, 0" : "=r"(fsr_val));
 
+    uint32_t fsr_status = fsr_val & 0x0FU;
+    if ((fsr_status == 0x5U || fsr_status == 0x7U) &&
+        vmMgr_try_fast_vrom_soft_fault(far_val)) {
+        return;
+    }
+
     faultAddress = far_val;
     FSR = fsr_val;
 
@@ -259,7 +265,7 @@ void arm_do_dab(uint32_t *pRegFram)
     FaultInfo.FaultMemAddr = far_val;
     FaultInfo.FaultPC = pRegFram[17] - 4U;
 
-    switch (fsr_val & 0x0FU) {
+    switch (fsr_status) {
     case 0x1U:
     case 0x3U:
         FaultInfo.FSR = FSR_DATA_UNALIGN;
@@ -294,6 +300,11 @@ void arm_do_dab(uint32_t *pRegFram)
 
 void arm_do_pab(uint32_t *pRegFram)
 {
+    uint32_t fault_pc = pRegFram[17] - 4U;
+    if (vmMgr_try_fast_vrom_soft_fault(fault_pc)) {
+        return;
+    }
+
     if (PageFaultQueue == NULL) {
         while (1) {
         }
@@ -301,8 +312,8 @@ void arm_do_pab(uint32_t *pRegFram)
 
     pageFaultInfo_t FaultInfo;
     FaultInfo.FaultTask = xTaskGetCurrentTaskHandle();
-    FaultInfo.FaultPC = pRegFram[17] - 4U;
-    FaultInfo.FaultMemAddr = FaultInfo.FaultPC;
+    FaultInfo.FaultPC = fault_pc;
+    FaultInfo.FaultMemAddr = fault_pc;
     FaultInfo.FSR = FSR_DATA_ACCESS_UNMAP_PAB;
 
     if (FaultInfo.FaultTask == pSysTask) {

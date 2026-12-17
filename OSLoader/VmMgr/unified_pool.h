@@ -26,6 +26,7 @@ typedef enum {
 typedef struct {
     uint32_t vrom_hard_faults;
     uint32_t vrom_soft_faults;
+    uint32_t vrom_fast_soft_faults;
     uint32_t vrom_l2_hits;
     uint32_t vrom_nand_reads;
     uint32_t vram_hard_faults;
@@ -48,10 +49,17 @@ typedef struct {
 typedef int (*upool_nand_read_2k_fn)(uint32_t sector_2k, uint8_t *buf_2k);
 typedef void (*upool_mmu_map_fn)(uint32_t va, uint8_t *pa, bool writable, bool is_new_load);
 typedef void (*upool_mmu_unmap_fn)(uint32_t va, bool is_vrom);
+typedef void (*upool_mmu_demote_fn)(uint32_t va);
+typedef bool (*upool_mmu_fast_remap_fn)(uint32_t va, uint8_t *pa);
 
 void upool_init(upool_nand_read_2k_fn nand_read_2k,
                 upool_mmu_map_fn mmu_map,
                 upool_mmu_unmap_fn mmu_unmap);
+void upool_set_fast_hooks(upool_mmu_demote_fn mmu_demote,
+                          upool_mmu_fast_remap_fn mmu_fast_remap);
+
+/* ABT-safe fast path for CLOCK second-chance VROM soft faults (returns true if handled in-place) */
+bool upool_try_fast_vrom_soft_fault(uint32_t va);
 
 /* Fault handlers: return pointer to resident 1 KB physical frame, or NULL on OOM/IO error */
 uint8_t *upool_fault_vrom(uint32_t page_idx);

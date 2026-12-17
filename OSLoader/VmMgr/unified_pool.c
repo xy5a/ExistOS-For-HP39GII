@@ -6,6 +6,7 @@
 #define FRAME_FLAG_PINNED         (1U << 1)
 #define FRAME_FLAG_BOOT_PIN       (1U << 2)
 #define FRAME_FLAG_INCOMPRESSIBLE (1U << 3)
+#define FRAME_FLAG_REF            (1U << 4) /* CLOCK second-chance ref bit (1=mapped, 0=unmapped) */
 #define ZBUD_SIDE_LEFT            (0U)
 #define ZBUD_SIDE_RIGHT           (1U)
 #define ZFLAG_RAW                 (0x8000U)
@@ -13,7 +14,10 @@
 
 #define VROM_BASE_VA              (0x00100000U)
 #define VRAM_BASE_VA              (0x02000000U)
-#define EVICT_RING_CAP            (512U) /* Power-of-two FIFO eviction ring (>= UPOOL_TOTAL_FRAMES) */
+#define EVICT_RING_CAP            (1024U) /* Power-of-two CLOCK/FIFO ring (> 2x UPOOL_TOTAL_FRAMES) */
+
+#define UPOOL_BUSY_ENTER()        do { g_upool_busy = 1U; __asm__ volatile("" ::: "memory"); } while (0)
+#define UPOOL_BUSY_EXIT()         do { __asm__ volatile("" ::: "memory"); g_upool_busy = 0U; } while (0)
 
 typedef enum {
     ZSTORE_OK = 0,
@@ -95,10 +99,13 @@ static uint16_t g_evict_head;
 static uint16_t g_evict_tail;
 static uint16_t g_evict_ring_len;
 
-static upool_stats_t         g_stats;
-static upool_nand_read_2k_fn g_nand_read_2k;
-static upool_mmu_map_fn      g_mmu_map;
-static upool_mmu_unmap_fn    g_mmu_unmap;
+static upool_stats_t           g_stats;
+static upool_nand_read_2k_fn   g_nand_read_2k;
+static upool_mmu_map_fn        g_mmu_map;
+static upool_mmu_unmap_fn      g_mmu_unmap;
+static upool_mmu_demote_fn     g_mmu_demote;
+static upool_mmu_fast_remap_fn g_mmu_fast_remap;
+static volatile uint32_t       g_upool_busy;
 
 /* --- Free frame stack (zero extra storage) --- */
 static void free_push(uint16_t idx)
@@ -322,29 +329,48 @@ static bool zram_load_page(uint16_t vram_page, uint8_t *dst_uncached, bool *was_
     return true;
 }
 
-/* --- Single-pass FIFO victim selection (respects VROM/VRAM watermarks, zero soft faults) --- */
-static uint16_t pop_fifo_candidate(bool prefer_vrom_only, bool enforce_watermark)
+/* --- CLOCK (Second-Chance) for VROM + FIFO for VRAM (respects watermarks) --- */
+static uint16_t pop_clock_candidate(bool prefer_vrom_only, bool enforce_watermark)
 {
-    uint16_t scan_len = g_evict_ring_len;
-    for (uint16_t i = 0U; i < scan_len; ++i) {
-        uint16_t slot = (uint16_t)((g_evict_head + i) & (EVICT_RING_CAP - 1U));
-        uint16_t f = g_evict_ring[slot];
-        if (f == UPOOL_IDX_NONE) continue;
-        uint8_t role = g_meta[f].role;
-        if ((role != FRAME_VROM_ACTIVE && role != FRAME_VRAM_ACTIVE) ||
-            (g_meta[f].flags & (FRAME_FLAG_PINNED | FRAME_FLAG_INCOMPRESSIBLE)) != 0U) {
-            g_evict_ring[slot] = UPOOL_IDX_NONE;
-            continue;
+    for (uint8_t pass = 0U; pass < 2U; ++pass) {
+        if (g_evict_ring_len > (EVICT_RING_CAP / 2U)) {
+            evict_compact();
         }
-        bool is_vrom = (role == FRAME_VROM_ACTIVE);
-        bool ok = true;
-        if (prefer_vrom_only) {
-            ok = is_vrom;
-        } else if (enforce_watermark) {
-            ok = is_vrom ? (g_stats.vrom_frames_in_use > UPOOL_MIN_VROM_FRAMES)
-                         : (g_stats.vram_frames_in_use > UPOOL_MIN_VRAM_FRAMES);
-        }
-        if (ok) {
+        uint16_t scan_len = g_evict_ring_len;
+        for (uint16_t i = 0U; i < scan_len; ++i) {
+            uint16_t slot = (uint16_t)((g_evict_head + i) & (EVICT_RING_CAP - 1U));
+            uint16_t f = g_evict_ring[slot];
+            if (f == UPOOL_IDX_NONE) continue;
+            uint8_t role = g_meta[f].role;
+            if ((role != FRAME_VROM_ACTIVE && role != FRAME_VRAM_ACTIVE) ||
+                (g_meta[f].flags & (FRAME_FLAG_PINNED | FRAME_FLAG_INCOMPRESSIBLE)) != 0U) {
+                g_evict_ring[slot] = UPOOL_IDX_NONE;
+                continue;
+            }
+            bool is_vrom = (role == FRAME_VROM_ACTIVE);
+            bool ok = true;
+            if (prefer_vrom_only) {
+                ok = is_vrom;
+            } else if (enforce_watermark) {
+                ok = is_vrom ? (g_stats.vrom_frames_in_use > UPOOL_MIN_VROM_FRAMES)
+                             : (g_stats.vram_frames_in_use > UPOOL_MIN_VRAM_FRAMES);
+            }
+            if (!ok) continue;
+
+            if (is_vrom && (g_meta[f].flags & FRAME_FLAG_REF) != 0U) {
+                /* Second chance: clear REF, unmap PTE only (VIVT cache stays warm), move to tail */
+                g_meta[f].flags &= (uint8_t)(~FRAME_FLAG_REF);
+                g_evict_ring[slot] = UPOOL_IDX_NONE;
+                uint32_t va = VROM_BASE_VA + (uint32_t)g_meta[f].page_idx * UPOOL_PAGE_SIZE;
+                if (g_mmu_demote) {
+                    g_mmu_demote(va);
+                } else if (g_mmu_unmap) {
+                    g_mmu_unmap(va, true);
+                }
+                evict_push(f);
+                continue;
+            }
+
             g_evict_ring[slot] = UPOOL_IDX_NONE;
             while (g_evict_ring_len > 0U && g_evict_ring[g_evict_head] == UPOOL_IDX_NONE) {
                 g_evict_head = (uint16_t)((g_evict_head + 1U) & (EVICT_RING_CAP - 1U));
@@ -352,19 +378,19 @@ static uint16_t pop_fifo_candidate(bool prefer_vrom_only, bool enforce_watermark
             }
             return f;
         }
-    }
-    while (g_evict_ring_len > 0U && g_evict_ring[g_evict_head] == UPOOL_IDX_NONE) {
-        g_evict_head = (uint16_t)((g_evict_head + 1U) & (EVICT_RING_CAP - 1U));
-        g_evict_ring_len--;
+        while (g_evict_ring_len > 0U && g_evict_ring[g_evict_head] == UPOOL_IDX_NONE) {
+            g_evict_head = (uint16_t)((g_evict_head + 1U) & (EVICT_RING_CAP - 1U));
+            g_evict_ring_len--;
+        }
     }
     return UPOOL_IDX_NONE;
 }
 
 static uint16_t evict_one_frame(bool prefer_vrom_only)
 {
-    uint16_t idx = pop_fifo_candidate(prefer_vrom_only, true);
+    uint16_t idx = pop_clock_candidate(prefer_vrom_only, true);
     if (idx == UPOOL_IDX_NONE && !prefer_vrom_only) {
-        idx = pop_fifo_candidate(false, false);
+        idx = pop_clock_candidate(false, false);
     }
     if (idx == UPOOL_IDX_NONE) return UPOOL_IDX_NONE;
 
@@ -442,12 +468,15 @@ void upool_init(upool_nand_read_2k_fn nand_read_2k,
                 upool_mmu_map_fn mmu_map,
                 upool_mmu_unmap_fn mmu_unmap)
 {
+    UPOOL_BUSY_ENTER();
     lzo_init();
     memset(g_frames, 0, sizeof(g_frames));
     memset(&g_stats, 0, sizeof(g_stats));
     g_nand_read_2k = nand_read_2k;
     g_mmu_map = mmu_map;
     g_mmu_unmap = mmu_unmap;
+    g_mmu_demote = NULL;
+    g_mmu_fast_remap = NULL;
 
     g_free_head = UPOOL_IDX_NONE;
     g_evict_head = g_evict_tail = g_evict_ring_len = 0U;
@@ -465,21 +494,62 @@ void upool_init(upool_nand_read_2k_fn nand_read_2k,
         free_push((uint16_t)i);
     }
     sib_init();
+    UPOOL_BUSY_EXIT();
+}
+
+void upool_set_fast_hooks(upool_mmu_demote_fn mmu_demote,
+                          upool_mmu_fast_remap_fn mmu_fast_remap)
+{
+    UPOOL_BUSY_ENTER();
+    g_mmu_demote = mmu_demote;
+    g_mmu_fast_remap = mmu_fast_remap;
+    UPOOL_BUSY_EXIT();
+}
+
+bool upool_try_fast_vrom_soft_fault(uint32_t va)
+{
+    if (g_upool_busy != 0U || g_mmu_fast_remap == NULL) return false;
+    if (va < VROM_BASE_VA || (va - VROM_BASE_VA) >= (UPOOL_VROM_PAGES * UPOOL_PAGE_SIZE)) {
+        return false;
+    }
+    uint32_t page_idx = (va - VROM_BASE_VA) >> 10U;
+    uint16_t f = g_vrom_map[page_idx];
+    if (f == UPOOL_IDX_NONE) return false;
+    if (g_meta[f].role != FRAME_VROM_ACTIVE || g_meta[f].page_idx != (uint16_t)page_idx) return false;
+    if ((g_meta[f].flags & FRAME_FLAG_REF) != 0U) return false;
+
+    uint32_t page_va = VROM_BASE_VA + (page_idx << 10U);
+    if (!g_mmu_fast_remap(page_va, g_frames[f])) return false;
+
+    g_meta[f].flags |= FRAME_FLAG_REF;
+    g_stats.vrom_soft_faults++;
+    g_stats.vrom_fast_soft_faults++;
+    return true;
 }
 
 uint8_t *upool_fault_vrom(uint32_t page_idx)
 {
     if (page_idx >= UPOOL_VROM_PAGES) return NULL;
+    UPOOL_BUSY_ENTER();
     uint16_t ex = g_vrom_map[page_idx];
     if (ex != UPOOL_IDX_NONE) {
-        /* Duplicate queued fault on an already-resident page: ensure mapping is live */
+        /* Slow-path CLOCK soft fault or duplicate queued fault on an already-resident page */
+        if ((g_meta[ex].flags & FRAME_FLAG_REF) == 0U &&
+            (g_meta[ex].flags & FRAME_FLAG_PINNED) == 0U) {
+            g_meta[ex].flags |= FRAME_FLAG_REF;
+            g_stats.vrom_soft_faults++;
+        }
         if (g_mmu_map) g_mmu_map(VROM_BASE_VA + page_idx * UPOOL_PAGE_SIZE, g_frames[ex], false, false);
+        UPOOL_BUSY_EXIT();
         return g_frames[ex];
     }
 
     g_stats.vrom_hard_faults++;
     uint16_t idx = alloc_frame();
-    if (idx == UPOOL_IDX_NONE) return NULL;
+    if (idx == UPOOL_IDX_NONE) {
+        UPOOL_BUSY_EXIT();
+        return NULL;
+    }
 
     uint8_t sib = sib_find((uint16_t)page_idx);
     if (sib != 0xFFU) {
@@ -489,6 +559,7 @@ uint8_t *upool_fault_vrom(uint32_t page_idx)
     } else {
         if (!g_nand_read_2k || g_nand_read_2k(page_idx >> 1U, g_dma_2k) < 0) {
             free_push(idx);
+            UPOOL_BUSY_EXIT();
             return NULL;
         }
         g_stats.vrom_nand_reads++;
@@ -508,16 +579,18 @@ uint8_t *upool_fault_vrom(uint32_t page_idx)
         g_meta[idx].flags = FRAME_FLAG_PINNED | FRAME_FLAG_BOOT_PIN;
         g_stats.pinned_frames++;
     } else {
-        g_meta[idx].flags = 0U;
+        g_meta[idx].flags = FRAME_FLAG_REF;
         evict_push(idx);
     }
     if (g_mmu_map) g_mmu_map(VROM_BASE_VA + page_idx * UPOOL_PAGE_SIZE, g_frames[idx], false, true);
+    UPOOL_BUSY_EXIT();
     return g_frames[idx];
 }
 
 uint8_t *upool_fault_vram(uint32_t page_idx, bool is_write)
 {
     if (page_idx >= UPOOL_VRAM_PAGES) return NULL;
+    UPOOL_BUSY_ENTER();
     uint16_t ex = g_vram_map[page_idx];
     if (ex != UPOOL_IDX_NONE) {
         bool was_incomp = (g_meta[ex].flags & FRAME_FLAG_INCOMPRESSIBLE) != 0U;
@@ -531,16 +604,21 @@ uint8_t *upool_fault_vram(uint32_t page_idx, bool is_write)
             g_mmu_map(VRAM_BASE_VA + page_idx * UPOOL_PAGE_SIZE, g_frames[ex],
                       (g_meta[ex].flags & FRAME_FLAG_DIRTY) != 0U, false);
         }
+        UPOOL_BUSY_EXIT();
         return g_frames[ex];
     }
 
     g_stats.vram_hard_faults++;
     uint16_t idx = alloc_frame();
-    if (idx == UPOOL_IDX_NONE) return NULL;
+    if (idx == UPOOL_IDX_NONE) {
+        UPOOL_BUSY_EXIT();
+        return NULL;
+    }
 
     bool was_stored = false;
     if (!zram_load_page((uint16_t)page_idx, g_frames[idx], &was_stored)) {
         free_push(idx);
+        UPOOL_BUSY_EXIT();
         return NULL;
     }
 
@@ -554,6 +632,7 @@ uint8_t *upool_fault_vram(uint32_t page_idx, bool is_write)
     g_stats.vram_frames_in_use++;
     evict_push(idx);
     if (g_mmu_map) g_mmu_map(VRAM_BASE_VA + page_idx * UPOOL_PAGE_SIZE, g_frames[idx], mark_dirty, true);
+    UPOOL_BUSY_EXIT();
     return g_frames[idx];
 }
 
@@ -577,13 +656,18 @@ bool upool_pin_vrom(uint32_t page_idx)
 bool upool_unpin_vrom(uint32_t page_idx)
 {
     if (page_idx >= UPOOL_VROM_PAGES) return false;
+    UPOOL_BUSY_ENTER();
     uint16_t ex = g_vrom_map[page_idx];
-    if (ex == UPOOL_IDX_NONE) return false;
-    if ((g_meta[ex].flags & FRAME_FLAG_PINNED) == 0U) return false;
-    if ((g_meta[ex].flags & FRAME_FLAG_BOOT_PIN) != 0U) return false;
-    g_meta[ex].flags &= (uint8_t)(~FRAME_FLAG_PINNED);
+    if (ex == UPOOL_IDX_NONE ||
+        (g_meta[ex].flags & FRAME_FLAG_PINNED) == 0U ||
+        (g_meta[ex].flags & FRAME_FLAG_BOOT_PIN) != 0U) {
+        UPOOL_BUSY_EXIT();
+        return false;
+    }
+    g_meta[ex].flags = (uint8_t)((g_meta[ex].flags & ~FRAME_FLAG_PINNED) | FRAME_FLAG_REF);
     g_stats.pinned_frames--;
     evict_push(ex);
+    UPOOL_BUSY_EXIT();
     return true;
 }
 

@@ -52,6 +52,7 @@ bool vmMgr_CheckAddrVaild(uint32_t addr);
 bool vmMgr_checkAddressValid(uint32_t address, uint32_t perm);
 bool vmMgr_checkUserRangeValid(uint32_t addr, uint32_t len, uint32_t perm);
 void vmMgr_ReleaseAllPage(void);
+bool vmMgr_try_fast_vrom_soft_fault(uint32_t va);
 
 void zram_info(uint32_t *free, uint32_t *total);
 

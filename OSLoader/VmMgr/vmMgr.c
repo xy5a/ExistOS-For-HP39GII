@@ -587,6 +587,22 @@ static void upool_mmu_unmap_cb(uint32_t va, bool is_vrom)
     vm_evict_unmap_va(va, is_vrom, false, is_vrom);
 }
 
+static void upool_mmu_demote_cb(uint32_t va)
+{
+    /* CLOCK second-chance demote: clear L2 PTE & MVA TLB only, keeping VIVT cache warm. */
+    mmu_unmap_page(va);
+}
+
+static bool upool_mmu_fast_remap_cb(uint32_t va, uint8_t *pa)
+{
+    return mmu_fast_remap_vrom_page(va, (uint32_t)pa);
+}
+
+bool vmMgr_try_fast_vrom_soft_fault(uint32_t va)
+{
+    return upool_try_fast_vrom_soft_fault(va);
+}
+
 void zram_info(uint32_t *free, uint32_t *total)
 {
     upool_stats_t st;
@@ -614,6 +630,7 @@ void vmMgr_ReleaseAllPage(void)
     mmu_invalidate_icache();
     mmu_unmap_all_vm();
     upool_init(upool_nand_read_2k_cb, upool_mmu_map_cb, upool_mmu_unmap_cb);
+    upool_set_fast_hooks(upool_mmu_demote_cb, upool_mmu_fast_remap_cb);
 }
 
 #elif SEPARATE_VMM_CACHE
@@ -1562,3 +1579,11 @@ bool vmMgrInited(void)
 {
     return vmMgrInit;
 }
+
+#if !(SEPARATE_VMM_CACHE && USE_UNIFIED_POOL)
+bool vmMgr_try_fast_vrom_soft_fault(uint32_t va)
+{
+    (void)va;
+    return false;
+}
+#endif

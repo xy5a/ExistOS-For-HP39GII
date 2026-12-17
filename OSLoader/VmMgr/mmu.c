@@ -571,6 +571,67 @@ void mmu_map_page(uint32_t vaddr, uint32_t paddr,
     mmu_invalidate_tlb_mva(vaddr);
 }
 
+bool mmu_fast_remap_vrom_page(uint32_t vaddr, uint32_t paddr)
+{
+    uint32_t seg = VADDR_TO_L1SEGn(vaddr);
+    if ((seg == 0U) || (seg >= L1PTE_MAX_SEG)) {
+        return false;
+    }
+
+#if USE_HARDWARE_DFLPT
+    bool loaded = false;
+    for (uint32_t slot = HW_MPTE_SLOT_MIN; slot <= HW_MPTE_SLOT_MAX; slot++) {
+        if (GetMPTELoc(slot) == seg) {
+            loaded = true;
+            break;
+        }
+    }
+    if (!loaded) {
+        return false;
+    }
+#else
+    if (seg >= L1PTE_NUM) {
+        return false;
+    }
+#endif
+
+    uint32_t l1_val = L1PTE[seg];
+    uint32_t l1_type = GetPTEMapType(l1_val);
+
+    if (l1_type == L1PTE_INTERPRET_FINE) {
+        volatile uint32_t *l2 = (volatile uint32_t *)(l1_val & ~0xFFFU);
+        if (l2 == NULL) {
+            return false;
+        }
+        uint32_t val = (paddr & ~0x3FFU)
+                     | ((AP_READONLY & 0x3U) << 4)
+                     | ((VM_CACHE_ENABLE ? 1U : 0U) << 3)
+                     | ((VM_BUFFER_ENABLE ? 1U : 0U) << 2)
+                     | 3U; /* ARMv5 Fine L2 Tiny Page (1 KB) */
+        l2[(vaddr >> 10) & 0x3FFU] = val;
+    } else if (l1_type == L1PTE_INTERPRET_COARSE) {
+        volatile uint32_t *l2 = (volatile uint32_t *)(l1_val & ~0x3FFU);
+        if (l2 == NULL) {
+            return false;
+        }
+        uint32_t val = (paddr & ~0xFFFU)
+                     | ((AP_READONLY & 0x3U) << 4)
+                     | ((AP_READONLY & 0x3U) << 6)
+                     | ((AP_READONLY & 0x3U) << 8)
+                     | ((AP_READONLY & 0x3U) << 10)
+                     | ((VM_CACHE_ENABLE ? 1U : 0U) << 3)
+                     | ((VM_BUFFER_ENABLE ? 1U : 0U) << 2)
+                     | 2U; /* ARMv5 Coarse L2 Small Page (4 KB) */
+        l2[(vaddr >> 12) & 0xFFU] = val;
+    } else {
+        return false;
+    }
+
+    mmu_drain_buffer();
+    mmu_invalidate_tlb_mva(vaddr);
+    return true;
+}
+
 #if USE_HARDWARE_DFLPT
 static void dump_MPTE(void)
 {

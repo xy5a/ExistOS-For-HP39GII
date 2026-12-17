@@ -33,6 +33,7 @@ void mmu_map_page(
 
 void mmu_unmap_page(uint32_t vaddr);
 void mmu_unmap_all_vm(void);
+bool mmu_fast_remap_vrom_page(uint32_t vaddr, uint32_t paddr);
 
 void mmu_clean_invalidated_cache_index(uint32_t index);
 void mmu_clean_invalidated_dcache(uint32_t buffer, uint32_t size);
