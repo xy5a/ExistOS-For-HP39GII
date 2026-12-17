@@ -4721,321 +4721,16 @@ int yyparse ();
 | yyparse.  |
 `----------*/
 
-#ifdef YYPARSE_PARAM
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
-int
-yyparse (void *YYPARSE_PARAM)
-#else
-int
-yyparse (YYPARSE_PARAM)
-    void *YYPARSE_PARAM;
-#endif
-#else /* ! YYPARSE_PARAM */
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
-int
-yyparse (void * scanner)
-#else
-int
-yyparse (scanner)
-    void * scanner;
-#endif
-#endif
+
+static __attribute__((noinline, cold)) void giac_yyparse_cold(int yyn, YYSTYPE &yyval, YYSTYPE *yyvsp, void *scanner)
 {
-/* The lookahead symbol.  */
-int yychar;
-
-/* The semantic value of the lookahead symbol.  */
-YYSTYPE yylval;
-
-    /* Number of syntax errors so far.  */
-    int yynerrs;
-
-    int yystate;
-    /* Number of tokens to shift before error messages enabled.  */
-    int yyerrstatus;
-
-    /* The stacks and their tools:
-       `yyss': related to states.
-       `yyvs': related to semantic values.
-
-       Refer to the stacks thru separate pointers, to allow yyoverflow
-       to reallocate them elsewhere.  */
-
-    /* The state stack.  */
-    yytype_int16 yyssa[YYINITDEPTH];
-    yytype_int16 *yyss;
-    yytype_int16 *yyssp;
-
-    /* The semantic value stack.  */
-    YYSTYPE yyvsa[YYINITDEPTH];
-    YYSTYPE *yyvs;
-    YYSTYPE *yyvsp;
-
-    YYSIZE_T yystacksize;
-
-  int yyn;
-  int yyresult;
-  /* Lookahead token as an internal (translated) token number.  */
-  int yytoken;
-  /* The variables used to return semantic value and location from the
-     action routines.  */
-  YYSTYPE yyval;
-
-#if YYERROR_VERBOSE
-  /* Buffer for error messages, and its allocated size.  */
-  char yymsgbuf[128];
-  char *yymsg = yymsgbuf;
-  YYSIZE_T yymsg_alloc = sizeof yymsgbuf;
-#endif
-
-#define YYPOPSTACK(N)   (yyvsp -= (N), yyssp -= (N))
-
-  /* The number of symbols on the RHS of the reduced rule.
-     Keep to zero when no symbol should be popped.  */
-  int yylen = 0;
-
-  yytoken = 0;
-  yyss = yyssa;
-  yyvs = yyvsa;
-  yystacksize = YYINITDEPTH;
-
-  YYDPRINTF ((stderr, "Starting parse\n"));
-
-  yystate = 0;
-  yyerrstatus = 0;
-  yynerrs = 0;
-  yychar = YYEMPTY; /* Cause a token to be read.  */
-
-  /* Initialize stack pointers.
-     Waste one element of value and location stack
-     so that they stay on the same level as the state stack.
-     The wasted elements are never initialized.  */
-  yyssp = yyss;
-  yyvsp = yyvs;
-
-  goto yysetstate;
-
-/*------------------------------------------------------------.
-| yynewstate -- Push a new state, which is found in yystate.  |
-`------------------------------------------------------------*/
- yynewstate:
-  /* In all cases, when you get here, the value and location stacks
-     have just been pushed.  So pushing a state here evens the stacks.  */
-  yyssp++;
-
- yysetstate:
-  *yyssp = yystate;
-
-  if (yyss + yystacksize - 1 <= yyssp)
-    {
-      /* Get the current used size of the three stacks, in elements.  */
-      YYSIZE_T yysize = yyssp - yyss + 1;
-
-#ifdef yyoverflow
-      {
-	/* Give user a chance to reallocate the stack.  Use copies of
-	   these so that the &'s don't force the real ones into
-	   memory.  */
-	YYSTYPE *yyvs1 = yyvs;
-	yytype_int16 *yyss1 = yyss;
-
-	/* Each stack pointer address is followed by the size of the
-	   data in use in that stack, in bytes.  This used to be a
-	   conditional around just the two extra args, but that might
-	   be undefined if yyoverflow is a macro.  */
-	yyoverflow (YY_("memory exhausted"),
-		    &yyss1, yysize * sizeof (*yyssp),
-		    &yyvs1, yysize * sizeof (*yyvsp),
-		    &yystacksize);
-
-	yyss = yyss1;
-	yyvs = yyvs1;
-      }
-#else /* no yyoverflow */
-# ifndef YYSTACK_RELOCATE
-      goto yyexhaustedlab;
-# else
-      /* Extend the stack our own way.  */
-      if (YYMAXDEPTH <= yystacksize)
-	goto yyexhaustedlab;
-      yystacksize *= 2;
-      if (YYMAXDEPTH < yystacksize)
-	yystacksize = YYMAXDEPTH;
-
-      {
-	yytype_int16 *yyss1 = yyss;
-	union yyalloc *yyptr =
-	  (union yyalloc *) YYSTACK_ALLOC (YYSTACK_BYTES (yystacksize));
-	if (! yyptr)
-	  goto yyexhaustedlab;
-	YYSTACK_RELOCATE (yyss_alloc, yyss);
-	YYSTACK_RELOCATE (yyvs_alloc, yyvs);
-#  undef YYSTACK_RELOCATE
-	if (yyss1 != yyssa)
-	  YYSTACK_FREE (yyss1);
-      }
-# endif
-#endif /* no yyoverflow */
-
-      yyssp = yyss + yysize - 1;
-      yyvsp = yyvs + yysize - 1;
-
-      YYDPRINTF ((stderr, "Stack size increased to %lu\n",
-		  (unsigned long int) yystacksize));
-
-      if (yyss + yystacksize - 1 <= yyssp)
-	YYABORT;
-    }
-
-  YYDPRINTF ((stderr, "Entering state %d\n", yystate));
-
-  if (yystate == YYFINAL)
-    YYACCEPT;
-
-  goto yybackup;
-
-/*-----------.
-| yybackup.  |
-`-----------*/
-yybackup:
-
-  /* Do appropriate processing given the current state.  Read a
-     lookahead token if we need one and don't already have one.  */
-
-  /* First try to decide what to do without reference to lookahead token.  */
-  yyn = yypact[yystate];
-  if (yypact_value_is_default (yyn))
-    goto yydefault;
-
-  /* Not known => get a lookahead token if don't already have one.  */
-
-  /* YYCHAR is either YYEMPTY or YYEOF or a valid lookahead symbol.  */
-  if (yychar == YYEMPTY)
-    {
-      YYDPRINTF ((stderr, "Reading a token: "));
-      yychar = YYLEX;
-    }
-
-  if (yychar <= YYEOF)
-    {
-      yychar = yytoken = YYEOF;
-      YYDPRINTF ((stderr, "Now at end of input.\n"));
-    }
-  else
-    {
-      yytoken = YYTRANSLATE (yychar);
-      YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc);
-    }
-
-  /* If the proper action on seeing token YYTOKEN is to reduce or to
-     detect an error, take that action.  */
-  yyn += yytoken;
-  if (yyn < 0 || YYLAST < yyn || yycheck[yyn] != yytoken)
-    goto yydefault;
-  yyn = yytable[yyn];
-  if (yyn <= 0)
-    {
-      if (yytable_value_is_error (yyn))
-        goto yyerrlab;
-      yyn = -yyn;
-      goto yyreduce;
-    }
-
-  /* Count tokens shifted since error; after three, turn off error
-     status.  */
-  if (yyerrstatus)
-    yyerrstatus--;
-
-  /* Shift the lookahead token.  */
-  YY_SYMBOL_PRINT ("Shifting", yytoken, &yylval, &yylloc);
-
-  /* Discard the shifted token.  */
-  yychar = YYEMPTY;
-
-  yystate = yyn;
-  *++yyvsp = yylval;
-
-  goto yynewstate;
-
-
-/*-----------------------------------------------------------.
-| yydefault -- do the default action for the current state.  |
-`-----------------------------------------------------------*/
-yydefault:
-  yyn = yydefact[yystate];
-  if (yyn == 0)
-    goto yyerrlab;
-  goto yyreduce;
-
-
-/*-----------------------------.
-| yyreduce -- Do a reduction.  |
-`-----------------------------*/
-yyreduce:
-  /* yyn is the number of a rule to reduce with.  */
-  yylen = yyr2[yyn];
-
-  /* If YYLEN is nonzero, implement the default value of the action:
-     `$$ = $1'.
-
-     Otherwise, the following line sets YYVAL to garbage.
-     This behavior is undocumented and Bison
-     users should not rely upon it.  Assigning to YYVAL
-     unconditionally makes the parser a bit smaller, and it avoids a
-     GCC warning that YYVAL may be used uninitialized.  */
-  yyval = yyvsp[1-yylen];
-
-
-  YY_REDUCE_PRINT (yyn);
-  switch (yyn)
-    {
-        case 2:
-
-/* Line 1806 of yacc.c  */
-#line 199 "input_parser.yy"
-    {   const giac::context * contextptr = giac_yyget_extra(scanner);
-			    if ((yyvsp[(1) - (1)])._VECTptr->size()==1)
-			     parsed_gen((yyvsp[(1) - (1)])._VECTptr->front(),contextptr);
-                          else
-			     parsed_gen(gen(*(yyvsp[(1) - (1)])._VECTptr,_SEQ__VECT),contextptr);
-			 }
-    break;
-
-  case 3:
-
-/* Line 1806 of yacc.c  */
-#line 207 "input_parser.yy"
-    { (yyval)=vecteur(1,(yyvsp[(1) - (2)])); }
-    break;
-
-  case 4:
-
-/* Line 1806 of yacc.c  */
-#line 208 "input_parser.yy"
-    { if ((yyvsp[(2) - (3)]).val==1) (yyval)=vecteur(1,symbolic(at_nodisp,(yyvsp[(1) - (3)]))); else (yyval)=vecteur(1,(yyvsp[(1) - (3)])); }
-    break;
-
+    (void)scanner;
+    switch (yyn) {
   case 5:
 
 /* Line 1806 of yacc.c  */
 #line 209 "input_parser.yy"
     { if ((yyvsp[(2) - (3)]).val==1) (yyval)=mergevecteur(makevecteur(symbolic(at_nodisp,(yyvsp[(1) - (3)]))),*(yyvsp[(3) - (3)])._VECTptr); else (yyval)=mergevecteur(makevecteur((yyvsp[(1) - (3)])),*(yyvsp[(3) - (3)])._VECTptr); }
-    break;
-
-  case 6:
-
-/* Line 1806 of yacc.c  */
-#line 212 "input_parser.yy"
-    {(yyval) = (yyvsp[(1) - (1)]);}
-    break;
-
-  case 7:
-
-/* Line 1806 of yacc.c  */
-#line 213 "input_parser.yy"
-    {if (is_one((yyvsp[(1) - (2)]))) (yyval)=(yyvsp[(2) - (2)]); else (yyval)=symbolic(at_prod,gen(makevecteur((yyvsp[(1) - (2)]),(yyvsp[(2) - (2)])),_SEQ__VECT));}
     break;
 
   case 8:
@@ -5198,27 +4893,6 @@ yyreduce:
     {(yyval) = check_symb_of((yyvsp[(1) - (4)]),python_compat(giac_yyget_extra(scanner))?denest_sto(os_nary_workaround((yyvsp[(3) - (4)]))):os_nary_workaround((yyvsp[(3) - (4)])),giac_yyget_extra(scanner));}
     break;
 
-  case 30:
-
-/* Line 1806 of yacc.c  */
-#line 245 "input_parser.yy"
-    {(yyval) = (yyvsp[(1) - (1)]);}
-    break;
-
-  case 31:
-
-/* Line 1806 of yacc.c  */
-#line 246 "input_parser.yy"
-    {(yyval) = (yyvsp[(1) - (1)]);}
-    break;
-
-  case 32:
-
-/* Line 1806 of yacc.c  */
-#line 247 "input_parser.yy"
-    {(yyval) = (yyvsp[(1) - (1)]);}
-    break;
-
   case 33:
 
 /* Line 1806 of yacc.c  */
@@ -5271,49 +4945,6 @@ yyreduce:
         const giac::context * contextptr = giac_yyget_extra(scanner);
        spread_formula(false,contextptr); 
 	}
-    break;
-
-  case 40:
-
-/* Line 1806 of yacc.c  */
-#line 261 "input_parser.yy"
-    { if ((yyvsp[(1) - (3)]).is_symb_of_sommet(at_plus) && (yyvsp[(1) - (3)])._SYMBptr->feuille.type==_VECT){ (yyvsp[(1) - (3)])._SYMBptr->feuille._VECTptr->push_back((yyvsp[(3) - (3)])); (yyval)=(yyvsp[(1) - (3)]); } else
-  (yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
-    break;
-
-  case 41:
-
-/* Line 1806 of yacc.c  */
-#line 263 "input_parser.yy"
-    {(yyval) = symb_plus((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)]).type<_IDNT?-(yyvsp[(3) - (3)]):symbolic(at_neg,(yyvsp[(3) - (3)])));}
-    break;
-
-  case 42:
-
-/* Line 1806 of yacc.c  */
-#line 264 "input_parser.yy"
-    {(yyval) = symb_plus((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)]).type<_IDNT?-(yyvsp[(3) - (3)]):symbolic(at_neg,(yyvsp[(3) - (3)])));}
-    break;
-
-  case 43:
-
-/* Line 1806 of yacc.c  */
-#line 265 "input_parser.yy"
-    {(yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
-    break;
-
-  case 44:
-
-/* Line 1806 of yacc.c  */
-#line 266 "input_parser.yy"
-    {(yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
-    break;
-
-  case 45:
-
-/* Line 1806 of yacc.c  */
-#line 267 "input_parser.yy"
-    {if ((yyvsp[(1) - (3)])==symbolic(at_exp,1) && (yyvsp[(2) - (3)])==at_pow) (yyval)=symbolic(at_exp,(yyvsp[(3) - (3)])); else (yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
     break;
 
   case 46:
@@ -5459,37 +5090,6 @@ yyreduce:
     { (yyval)=symb_args(vecteur(0)); }
     break;
 
-  case 64:
-
-/* Line 1806 of yacc.c  */
-#line 306 "input_parser.yy"
-    {
-	gen tmp=python_compat(giac_yyget_extra(scanner))?denest_sto(os_nary_workaround((yyvsp[(3) - (4)]))):os_nary_workaround((yyvsp[(3) - (4)]));
-	// CERR << python_compat(giac_yyget_extra(scanner)) << tmp << '\n';
-	(yyval) = symbolic(*(yyvsp[(1) - (4)])._FUNCptr,tmp);
-        const giac::context * contextptr = giac_yyget_extra(scanner);
-	if (*(yyvsp[(1) - (4)])._FUNCptr==at_maple_mode ||*(yyvsp[(1) - (4)])._FUNCptr==at_xcas_mode ){
-          xcas_mode(contextptr)=(yyvsp[(3) - (4)]).val;
-        }
-        if (*(yyvsp[(1) - (4)])._FUNCptr==at_python_compat)
-          python_compat(contextptr)=(yyvsp[(3) - (4)]).val;
-	if (*(yyvsp[(1) - (4)])._FUNCptr==at_user_operator){
-          user_operator((yyvsp[(3) - (4)]),contextptr);
-        }
-	}
-    break;
-
-  case 65:
-
-/* Line 1806 of yacc.c  */
-#line 320 "input_parser.yy"
-    {
-	if ((yyvsp[(3) - (4)]).type==_VECT && (yyvsp[(3) - (4)])._VECTptr->empty())
-          giac_yyerror(scanner,"void argument");
-	(yyval) = symbolic(*(yyvsp[(1) - (4)])._FUNCptr,python_compat(giac_yyget_extra(scanner))?denest_sto(os_nary_workaround((yyvsp[(3) - (4)]))):os_nary_workaround((yyvsp[(3) - (4)])));	
-	}
-    break;
-
   case 66:
 
 /* Line 1806 of yacc.c  */
@@ -5498,42 +5098,6 @@ yyreduce:
           const giac::context * contextptr = giac_yyget_extra(scanner);
           (yyval)=symb_at((yyvsp[(1) - (4)]),(yyvsp[(3) - (4)]),contextptr);
         }
-    break;
-
-  case 67:
-
-/* Line 1806 of yacc.c  */
-#line 329 "input_parser.yy"
-    {
-	(yyval) = symbolic(*(yyvsp[(1) - (3)])._FUNCptr,gen(vecteur(0),_SEQ__VECT));
-	if (*(yyvsp[(1) - (3)])._FUNCptr==at_rpn)
-          rpn_mode(giac_yyget_extra(scanner))=1;
-	if (*(yyvsp[(1) - (3)])._FUNCptr==at_alg)
-          rpn_mode(giac_yyget_extra(scanner))=0;
-	}
-    break;
-
-  case 68:
-
-/* Line 1806 of yacc.c  */
-#line 336 "input_parser.yy"
-    {
-	(yyval) = (yyvsp[(1) - (1)]);
-	}
-    break;
-
-  case 69:
-
-/* Line 1806 of yacc.c  */
-#line 339 "input_parser.yy"
-    {(yyval) = symbolic(at_derive,(yyvsp[(1) - (2)]));}
-    break;
-
-  case 70:
-
-/* Line 1806 of yacc.c  */
-#line 340 "input_parser.yy"
-    { (yyval)=symbolic(*(yyvsp[(2) - (2)])._FUNCptr,(yyvsp[(1) - (2)])); }
     break;
 
   case 71:
@@ -5963,65 +5527,6 @@ yyreduce:
 /* Line 1806 of yacc.c  */
 #line 495 "input_parser.yy"
     {(yyval) = check_symb_of((yyvsp[(2) - (6)]),(yyvsp[(5) - (6)]),giac_yyget_extra(scanner));}
-    break;
-
-  case 118:
-
-/* Line 1806 of yacc.c  */
-#line 496 "input_parser.yy"
-    {
-	if ( ((yyvsp[(1) - (3)])==_LIST__VECT && python_compat(giac_yyget_extra(scanner))) ||
-              python_compat(giac_yyget_extra(scanner))==2){
-           if (python_compat(giac_yyget_extra(scanner))==2)
-             (yyval)=change_subtype((yyvsp[(2) - (3)]),_TUPLE__VECT);
-           else
-             (yyval)=symbolic(at_python_list,(yyvsp[(2) - (3)]));
-        }
-        else {
- 	 if (abs_calc_mode(giac_yyget_extra(scanner))==38 && (yyvsp[(2) - (3)]).type==_VECT && (yyvsp[(2) - (3)]).subtype==_SEQ__VECT && (yyvsp[(2) - (3)])._VECTptr->size()==2 && ((yyvsp[(2) - (3)])._VECTptr->front().type<=_DOUBLE_ || (yyvsp[(2) - (3)])._VECTptr->front().type==_FLOAT_) && ((yyvsp[(2) - (3)])._VECTptr->back().type<=_DOUBLE_ || (yyvsp[(2) - (3)])._VECTptr->back().type==_FLOAT_)){ 
-           const giac::context * contextptr = giac_yyget_extra(scanner);
-	   gen a=evalf((yyvsp[(2) - (3)])._VECTptr->front(),1,contextptr),
-	       b=evalf((yyvsp[(2) - (3)])._VECTptr->back(),1,contextptr);
-	   if ( (a.type==_DOUBLE_ || a.type==_FLOAT_) &&
-                (b.type==_DOUBLE_ || b.type==_FLOAT_))
-             (yyval)= a+b*cst_i; 
-           else (yyval)=(yyvsp[(2) - (3)]);
-  	 } else {
-              if (calc_mode(giac_yyget_extra(scanner))==1 && (yyvsp[(2) - (3)]).type==_VECT && (yyvsp[(1) - (3)])!=_LIST__VECT &&
-	      (yyvsp[(2) - (3)]).subtype==_SEQ__VECT && ((yyvsp[(2) - (3)])._VECTptr->size()==2 || (yyvsp[(2) - (3)])._VECTptr->size()==3) )
-                (yyval) = gen(*(yyvsp[(2) - (3)])._VECTptr,_GGB__VECT);
-              else
-                (yyval)=(yyvsp[(2) - (3)]);
-          }
-	 }
-        }
-    break;
-
-  case 119:
-
-/* Line 1806 of yacc.c  */
-#line 522 "input_parser.yy"
-    { 
-        //cerr << $1 << " " << $2 << '\n';
-        (yyval) = gen(*((yyvsp[(2) - (3)])._VECTptr),(yyvsp[(1) - (3)]).val);
-	if ((yyvsp[(2) - (3)])._VECTptr->size()==1 && (yyvsp[(2) - (3)])._VECTptr->front().is_symb_of_sommet(at_ti_semi) ) {
-	  (yyval)=(yyvsp[(2) - (3)])._VECTptr->front();
-        }
-        // cerr << $$ << '\n';
-
-        }
-    break;
-
-  case 120:
-
-/* Line 1806 of yacc.c  */
-#line 531 "input_parser.yy"
-    { 
-         if ((yyvsp[(1) - (3)]).type==_VECT && (yyvsp[(1) - (3)]).subtype==_SEQ__VECT && !((yyvsp[(3) - (3)]).type==_VECT && (yyvsp[(2) - (3)]).subtype==_SEQ__VECT)){ (yyval)=(yyvsp[(1) - (3)]); (yyval)._VECTptr->push_back((yyvsp[(3) - (3)])); }
-	 else
-           (yyval) = makesuite((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])); 
-
-        }
     break;
 
   case 121:
@@ -6591,25 +6096,6 @@ yyreduce:
     { (yyval)=(yyvsp[(1) - (1)]); }
     break;
 
-  case 188:
-
-/* Line 1806 of yacc.c  */
-#line 712 "input_parser.yy"
-    { (yyval)=(yyvsp[(1) - (1)]); }
-    break;
-
-  case 189:
-
-/* Line 1806 of yacc.c  */
-#line 713 "input_parser.yy"
-    { 
-	       gen tmp((yyvsp[(3) - (3)])); 
-	       // tmp.subtype=1; 
-	       //$$=symb_check_type(makevecteur(tmp,$1),context0); 
-               (yyval)=symbolic(at_deuxpoints,makesequence((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])));
-          }
-    break;
-
   case 190:
 
 /* Line 1806 of yacc.c  */
@@ -6848,13 +6334,6 @@ yyreduce:
 /* Line 1806 of yacc.c  */
 #line 798 "input_parser.yy"
     { (yyval)=gen(vecteur(0),_SEQ__VECT); }
-    break;
-
-  case 221:
-
-/* Line 1806 of yacc.c  */
-#line 799 "input_parser.yy"
-    { (yyval)=makesuite((yyvsp[(1) - (1)])); }
     break;
 
   case 222:
@@ -7150,7 +6629,541 @@ yyreduce:
 
 /* Line 1806 of yacc.c  */
 #line 7153 "y.tab.c"
-      default: break;
+
+    default: break;
+    }
+}
+
+#ifdef YYPARSE_PARAM
+#if (defined __STDC__ || defined __C99__FUNC__ \
+     || defined __cplusplus || defined _MSC_VER)
+int
+yyparse (void *YYPARSE_PARAM)
+#else
+int
+yyparse (YYPARSE_PARAM)
+    void *YYPARSE_PARAM;
+#endif
+#else /* ! YYPARSE_PARAM */
+#if (defined __STDC__ || defined __C99__FUNC__ \
+     || defined __cplusplus || defined _MSC_VER)
+int
+yyparse (void * scanner)
+#else
+int
+yyparse (scanner)
+    void * scanner;
+#endif
+#endif
+{
+/* The lookahead symbol.  */
+int yychar;
+
+/* The semantic value of the lookahead symbol.  */
+YYSTYPE yylval;
+
+    /* Number of syntax errors so far.  */
+    int yynerrs;
+
+    int yystate;
+    /* Number of tokens to shift before error messages enabled.  */
+    int yyerrstatus;
+
+    /* The stacks and their tools:
+       `yyss': related to states.
+       `yyvs': related to semantic values.
+
+       Refer to the stacks thru separate pointers, to allow yyoverflow
+       to reallocate them elsewhere.  */
+
+    /* The state stack.  */
+    yytype_int16 yyssa[YYINITDEPTH];
+    yytype_int16 *yyss;
+    yytype_int16 *yyssp;
+
+    /* The semantic value stack.  */
+    YYSTYPE yyvsa[YYINITDEPTH];
+    YYSTYPE *yyvs;
+    YYSTYPE *yyvsp;
+
+    YYSIZE_T yystacksize;
+
+  int yyn;
+  int yyresult;
+  /* Lookahead token as an internal (translated) token number.  */
+  int yytoken;
+  /* The variables used to return semantic value and location from the
+     action routines.  */
+  YYSTYPE yyval;
+
+#if YYERROR_VERBOSE
+  /* Buffer for error messages, and its allocated size.  */
+  char yymsgbuf[128];
+  char *yymsg = yymsgbuf;
+  YYSIZE_T yymsg_alloc = sizeof yymsgbuf;
+#endif
+
+#define YYPOPSTACK(N)   (yyvsp -= (N), yyssp -= (N))
+
+  /* The number of symbols on the RHS of the reduced rule.
+     Keep to zero when no symbol should be popped.  */
+  int yylen = 0;
+
+  yytoken = 0;
+  yyss = yyssa;
+  yyvs = yyvsa;
+  yystacksize = YYINITDEPTH;
+
+  YYDPRINTF ((stderr, "Starting parse\n"));
+
+  yystate = 0;
+  yyerrstatus = 0;
+  yynerrs = 0;
+  yychar = YYEMPTY; /* Cause a token to be read.  */
+
+  /* Initialize stack pointers.
+     Waste one element of value and location stack
+     so that they stay on the same level as the state stack.
+     The wasted elements are never initialized.  */
+  yyssp = yyss;
+  yyvsp = yyvs;
+
+  goto yysetstate;
+
+/*------------------------------------------------------------.
+| yynewstate -- Push a new state, which is found in yystate.  |
+`------------------------------------------------------------*/
+ yynewstate:
+  /* In all cases, when you get here, the value and location stacks
+     have just been pushed.  So pushing a state here evens the stacks.  */
+  yyssp++;
+
+ yysetstate:
+  *yyssp = yystate;
+
+  if (yyss + yystacksize - 1 <= yyssp)
+    {
+      /* Get the current used size of the three stacks, in elements.  */
+      YYSIZE_T yysize = yyssp - yyss + 1;
+
+#ifdef yyoverflow
+      {
+	/* Give user a chance to reallocate the stack.  Use copies of
+	   these so that the &'s don't force the real ones into
+	   memory.  */
+	YYSTYPE *yyvs1 = yyvs;
+	yytype_int16 *yyss1 = yyss;
+
+	/* Each stack pointer address is followed by the size of the
+	   data in use in that stack, in bytes.  This used to be a
+	   conditional around just the two extra args, but that might
+	   be undefined if yyoverflow is a macro.  */
+	yyoverflow (YY_("memory exhausted"),
+		    &yyss1, yysize * sizeof (*yyssp),
+		    &yyvs1, yysize * sizeof (*yyvsp),
+		    &yystacksize);
+
+	yyss = yyss1;
+	yyvs = yyvs1;
+      }
+#else /* no yyoverflow */
+# ifndef YYSTACK_RELOCATE
+      goto yyexhaustedlab;
+# else
+      /* Extend the stack our own way.  */
+      if (YYMAXDEPTH <= yystacksize)
+	goto yyexhaustedlab;
+      yystacksize *= 2;
+      if (YYMAXDEPTH < yystacksize)
+	yystacksize = YYMAXDEPTH;
+
+      {
+	yytype_int16 *yyss1 = yyss;
+	union yyalloc *yyptr =
+	  (union yyalloc *) YYSTACK_ALLOC (YYSTACK_BYTES (yystacksize));
+	if (! yyptr)
+	  goto yyexhaustedlab;
+	YYSTACK_RELOCATE (yyss_alloc, yyss);
+	YYSTACK_RELOCATE (yyvs_alloc, yyvs);
+#  undef YYSTACK_RELOCATE
+	if (yyss1 != yyssa)
+	  YYSTACK_FREE (yyss1);
+      }
+# endif
+#endif /* no yyoverflow */
+
+      yyssp = yyss + yysize - 1;
+      yyvsp = yyvs + yysize - 1;
+
+      YYDPRINTF ((stderr, "Stack size increased to %lu\n",
+		  (unsigned long int) yystacksize));
+
+      if (yyss + yystacksize - 1 <= yyssp)
+	YYABORT;
+    }
+
+  YYDPRINTF ((stderr, "Entering state %d\n", yystate));
+
+  if (yystate == YYFINAL)
+    YYACCEPT;
+
+  goto yybackup;
+
+/*-----------.
+| yybackup.  |
+`-----------*/
+yybackup:
+
+  /* Do appropriate processing given the current state.  Read a
+     lookahead token if we need one and don't already have one.  */
+
+  /* First try to decide what to do without reference to lookahead token.  */
+  yyn = yypact[yystate];
+  if (yypact_value_is_default (yyn))
+    goto yydefault;
+
+  /* Not known => get a lookahead token if don't already have one.  */
+
+  /* YYCHAR is either YYEMPTY or YYEOF or a valid lookahead symbol.  */
+  if (yychar == YYEMPTY)
+    {
+      YYDPRINTF ((stderr, "Reading a token: "));
+      yychar = YYLEX;
+    }
+
+  if (yychar <= YYEOF)
+    {
+      yychar = yytoken = YYEOF;
+      YYDPRINTF ((stderr, "Now at end of input.\n"));
+    }
+  else
+    {
+      yytoken = YYTRANSLATE (yychar);
+      YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc);
+    }
+
+  /* If the proper action on seeing token YYTOKEN is to reduce or to
+     detect an error, take that action.  */
+  yyn += yytoken;
+  if (yyn < 0 || YYLAST < yyn || yycheck[yyn] != yytoken)
+    goto yydefault;
+  yyn = yytable[yyn];
+  if (yyn <= 0)
+    {
+      if (yytable_value_is_error (yyn))
+        goto yyerrlab;
+      yyn = -yyn;
+      goto yyreduce;
+    }
+
+  /* Count tokens shifted since error; after three, turn off error
+     status.  */
+  if (yyerrstatus)
+    yyerrstatus--;
+
+  /* Shift the lookahead token.  */
+  YY_SYMBOL_PRINT ("Shifting", yytoken, &yylval, &yylloc);
+
+  /* Discard the shifted token.  */
+  yychar = YYEMPTY;
+
+  yystate = yyn;
+  *++yyvsp = yylval;
+
+  goto yynewstate;
+
+
+/*-----------------------------------------------------------.
+| yydefault -- do the default action for the current state.  |
+`-----------------------------------------------------------*/
+yydefault:
+  yyn = yydefact[yystate];
+  if (yyn == 0)
+    goto yyerrlab;
+  goto yyreduce;
+
+
+/*-----------------------------.
+| yyreduce -- Do a reduction.  |
+`-----------------------------*/
+yyreduce:
+  /* yyn is the number of a rule to reduce with.  */
+  yylen = yyr2[yyn];
+
+  /* If YYLEN is nonzero, implement the default value of the action:
+     `$$ = $1'.
+
+     Otherwise, the following line sets YYVAL to garbage.
+     This behavior is undocumented and Bison
+     users should not rely upon it.  Assigning to YYVAL
+     unconditionally makes the parser a bit smaller, and it avoids a
+     GCC warning that YYVAL may be used uninitialized.  */
+  yyval = yyvsp[1-yylen];
+
+
+  YY_REDUCE_PRINT (yyn);
+  switch (yyn)
+    {
+        case 2:
+
+/* Line 1806 of yacc.c  */
+#line 199 "input_parser.yy"
+    {   const giac::context * contextptr = giac_yyget_extra(scanner);
+			    if ((yyvsp[(1) - (1)])._VECTptr->size()==1)
+			     parsed_gen((yyvsp[(1) - (1)])._VECTptr->front(),contextptr);
+                          else
+			     parsed_gen(gen(*(yyvsp[(1) - (1)])._VECTptr,_SEQ__VECT),contextptr);
+			 }
+    break;
+
+  case 3:
+
+/* Line 1806 of yacc.c  */
+#line 207 "input_parser.yy"
+    { (yyval)=vecteur(1,(yyvsp[(1) - (2)])); }
+    break;
+
+  case 4:
+
+/* Line 1806 of yacc.c  */
+#line 208 "input_parser.yy"
+    { if ((yyvsp[(2) - (3)]).val==1) (yyval)=vecteur(1,symbolic(at_nodisp,(yyvsp[(1) - (3)]))); else (yyval)=vecteur(1,(yyvsp[(1) - (3)])); }
+    break;
+
+  case 6:
+
+/* Line 1806 of yacc.c  */
+#line 212 "input_parser.yy"
+    {(yyval) = (yyvsp[(1) - (1)]);}
+    break;
+
+  case 7:
+
+/* Line 1806 of yacc.c  */
+#line 213 "input_parser.yy"
+    {if (is_one((yyvsp[(1) - (2)]))) (yyval)=(yyvsp[(2) - (2)]); else (yyval)=symbolic(at_prod,gen(makevecteur((yyvsp[(1) - (2)]),(yyvsp[(2) - (2)])),_SEQ__VECT));}
+    break;
+
+  case 30:
+
+/* Line 1806 of yacc.c  */
+#line 245 "input_parser.yy"
+    {(yyval) = (yyvsp[(1) - (1)]);}
+    break;
+
+  case 31:
+
+/* Line 1806 of yacc.c  */
+#line 246 "input_parser.yy"
+    {(yyval) = (yyvsp[(1) - (1)]);}
+    break;
+
+  case 32:
+
+/* Line 1806 of yacc.c  */
+#line 247 "input_parser.yy"
+    {(yyval) = (yyvsp[(1) - (1)]);}
+    break;
+
+  case 40:
+
+/* Line 1806 of yacc.c  */
+#line 261 "input_parser.yy"
+    { if ((yyvsp[(1) - (3)]).is_symb_of_sommet(at_plus) && (yyvsp[(1) - (3)])._SYMBptr->feuille.type==_VECT){ (yyvsp[(1) - (3)])._SYMBptr->feuille._VECTptr->push_back((yyvsp[(3) - (3)])); (yyval)=(yyvsp[(1) - (3)]); } else
+  (yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
+    break;
+
+  case 41:
+
+/* Line 1806 of yacc.c  */
+#line 263 "input_parser.yy"
+    {(yyval) = symb_plus((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)]).type<_IDNT?-(yyvsp[(3) - (3)]):symbolic(at_neg,(yyvsp[(3) - (3)])));}
+    break;
+
+  case 42:
+
+/* Line 1806 of yacc.c  */
+#line 264 "input_parser.yy"
+    {(yyval) = symb_plus((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)]).type<_IDNT?-(yyvsp[(3) - (3)]):symbolic(at_neg,(yyvsp[(3) - (3)])));}
+    break;
+
+  case 43:
+
+/* Line 1806 of yacc.c  */
+#line 265 "input_parser.yy"
+    {(yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
+    break;
+
+  case 44:
+
+/* Line 1806 of yacc.c  */
+#line 266 "input_parser.yy"
+    {(yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
+    break;
+
+  case 45:
+
+/* Line 1806 of yacc.c  */
+#line 267 "input_parser.yy"
+    {if ((yyvsp[(1) - (3)])==symbolic(at_exp,1) && (yyvsp[(2) - (3)])==at_pow) (yyval)=symbolic(at_exp,(yyvsp[(3) - (3)])); else (yyval) =symbolic(*(yyvsp[(2) - (3)])._FUNCptr,gen(makevecteur((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])),_SEQ__VECT));}
+    break;
+
+  case 64:
+
+/* Line 1806 of yacc.c  */
+#line 306 "input_parser.yy"
+    {
+	gen tmp=python_compat(giac_yyget_extra(scanner))?denest_sto(os_nary_workaround((yyvsp[(3) - (4)]))):os_nary_workaround((yyvsp[(3) - (4)]));
+	// CERR << python_compat(giac_yyget_extra(scanner)) << tmp << '\n';
+	(yyval) = symbolic(*(yyvsp[(1) - (4)])._FUNCptr,tmp);
+        const giac::context * contextptr = giac_yyget_extra(scanner);
+	if (*(yyvsp[(1) - (4)])._FUNCptr==at_maple_mode ||*(yyvsp[(1) - (4)])._FUNCptr==at_xcas_mode ){
+          xcas_mode(contextptr)=(yyvsp[(3) - (4)]).val;
+        }
+        if (*(yyvsp[(1) - (4)])._FUNCptr==at_python_compat)
+          python_compat(contextptr)=(yyvsp[(3) - (4)]).val;
+	if (*(yyvsp[(1) - (4)])._FUNCptr==at_user_operator){
+          user_operator((yyvsp[(3) - (4)]),contextptr);
+        }
+	}
+    break;
+
+  case 65:
+
+/* Line 1806 of yacc.c  */
+#line 320 "input_parser.yy"
+    {
+	if ((yyvsp[(3) - (4)]).type==_VECT && (yyvsp[(3) - (4)])._VECTptr->empty())
+          giac_yyerror(scanner,"void argument");
+	(yyval) = symbolic(*(yyvsp[(1) - (4)])._FUNCptr,python_compat(giac_yyget_extra(scanner))?denest_sto(os_nary_workaround((yyvsp[(3) - (4)]))):os_nary_workaround((yyvsp[(3) - (4)])));	
+	}
+    break;
+
+  case 67:
+
+/* Line 1806 of yacc.c  */
+#line 329 "input_parser.yy"
+    {
+	(yyval) = symbolic(*(yyvsp[(1) - (3)])._FUNCptr,gen(vecteur(0),_SEQ__VECT));
+	if (*(yyvsp[(1) - (3)])._FUNCptr==at_rpn)
+          rpn_mode(giac_yyget_extra(scanner))=1;
+	if (*(yyvsp[(1) - (3)])._FUNCptr==at_alg)
+          rpn_mode(giac_yyget_extra(scanner))=0;
+	}
+    break;
+
+  case 68:
+
+/* Line 1806 of yacc.c  */
+#line 336 "input_parser.yy"
+    {
+	(yyval) = (yyvsp[(1) - (1)]);
+	}
+    break;
+
+  case 69:
+
+/* Line 1806 of yacc.c  */
+#line 339 "input_parser.yy"
+    {(yyval) = symbolic(at_derive,(yyvsp[(1) - (2)]));}
+    break;
+
+  case 70:
+
+/* Line 1806 of yacc.c  */
+#line 340 "input_parser.yy"
+    { (yyval)=symbolic(*(yyvsp[(2) - (2)])._FUNCptr,(yyvsp[(1) - (2)])); }
+    break;
+
+  case 118:
+
+/* Line 1806 of yacc.c  */
+#line 496 "input_parser.yy"
+    {
+	if ( ((yyvsp[(1) - (3)])==_LIST__VECT && python_compat(giac_yyget_extra(scanner))) ||
+              python_compat(giac_yyget_extra(scanner))==2){
+           if (python_compat(giac_yyget_extra(scanner))==2)
+             (yyval)=change_subtype((yyvsp[(2) - (3)]),_TUPLE__VECT);
+           else
+             (yyval)=symbolic(at_python_list,(yyvsp[(2) - (3)]));
+        }
+        else {
+ 	 if (abs_calc_mode(giac_yyget_extra(scanner))==38 && (yyvsp[(2) - (3)]).type==_VECT && (yyvsp[(2) - (3)]).subtype==_SEQ__VECT && (yyvsp[(2) - (3)])._VECTptr->size()==2 && ((yyvsp[(2) - (3)])._VECTptr->front().type<=_DOUBLE_ || (yyvsp[(2) - (3)])._VECTptr->front().type==_FLOAT_) && ((yyvsp[(2) - (3)])._VECTptr->back().type<=_DOUBLE_ || (yyvsp[(2) - (3)])._VECTptr->back().type==_FLOAT_)){ 
+           const giac::context * contextptr = giac_yyget_extra(scanner);
+	   gen a=evalf((yyvsp[(2) - (3)])._VECTptr->front(),1,contextptr),
+	       b=evalf((yyvsp[(2) - (3)])._VECTptr->back(),1,contextptr);
+	   if ( (a.type==_DOUBLE_ || a.type==_FLOAT_) &&
+                (b.type==_DOUBLE_ || b.type==_FLOAT_))
+             (yyval)= a+b*cst_i; 
+           else (yyval)=(yyvsp[(2) - (3)]);
+  	 } else {
+              if (calc_mode(giac_yyget_extra(scanner))==1 && (yyvsp[(2) - (3)]).type==_VECT && (yyvsp[(1) - (3)])!=_LIST__VECT &&
+	      (yyvsp[(2) - (3)]).subtype==_SEQ__VECT && ((yyvsp[(2) - (3)])._VECTptr->size()==2 || (yyvsp[(2) - (3)])._VECTptr->size()==3) )
+                (yyval) = gen(*(yyvsp[(2) - (3)])._VECTptr,_GGB__VECT);
+              else
+                (yyval)=(yyvsp[(2) - (3)]);
+          }
+	 }
+        }
+    break;
+
+  case 119:
+
+/* Line 1806 of yacc.c  */
+#line 522 "input_parser.yy"
+    { 
+        //cerr << $1 << " " << $2 << '\n';
+        (yyval) = gen(*((yyvsp[(2) - (3)])._VECTptr),(yyvsp[(1) - (3)]).val);
+	if ((yyvsp[(2) - (3)])._VECTptr->size()==1 && (yyvsp[(2) - (3)])._VECTptr->front().is_symb_of_sommet(at_ti_semi) ) {
+	  (yyval)=(yyvsp[(2) - (3)])._VECTptr->front();
+        }
+        // cerr << $$ << '\n';
+
+        }
+    break;
+
+  case 120:
+
+/* Line 1806 of yacc.c  */
+#line 531 "input_parser.yy"
+    { 
+         if ((yyvsp[(1) - (3)]).type==_VECT && (yyvsp[(1) - (3)]).subtype==_SEQ__VECT && !((yyvsp[(3) - (3)]).type==_VECT && (yyvsp[(2) - (3)]).subtype==_SEQ__VECT)){ (yyval)=(yyvsp[(1) - (3)]); (yyval)._VECTptr->push_back((yyvsp[(3) - (3)])); }
+	 else
+           (yyval) = makesuite((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])); 
+
+        }
+    break;
+
+  case 188:
+
+/* Line 1806 of yacc.c  */
+#line 712 "input_parser.yy"
+    { (yyval)=(yyvsp[(1) - (1)]); }
+    break;
+
+  case 189:
+
+/* Line 1806 of yacc.c  */
+#line 713 "input_parser.yy"
+    { 
+	       gen tmp((yyvsp[(3) - (3)])); 
+	       // tmp.subtype=1; 
+	       //$$=symb_check_type(makevecteur(tmp,$1),context0); 
+               (yyval)=symbolic(at_deuxpoints,makesequence((yyvsp[(1) - (3)]),(yyvsp[(3) - (3)])));
+          }
+    break;
+
+  case 221:
+
+/* Line 1806 of yacc.c  */
+#line 799 "input_parser.yy"
+    { (yyval)=makesuite((yyvsp[(1) - (1)])); }
+    break;
+
+
+      default:
+        giac_yyparse_cold(yyn, yyval, yyvsp, scanner);
+        break;
     }
   /* User semantic actions sometimes alter yychar, and that requires
      that yytoken be updated with the new translation.  We take the

@@ -138,6 +138,7 @@ set(GIAC_CAS_SRCS
     ${KHICAS_DIR}/first.cc
 )
 add_library(giac_cas STATIC ${GIAC_CAS_SRCS})
+set_target_properties(giac_cas PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS OFF)
 target_include_directories(giac_cas SYSTEM PRIVATE ${TOMMATH_DIR} ${KHICAS_DIR})
 target_compile_options(giac_cas PRIVATE
     -Os
@@ -187,6 +188,7 @@ target_include_directories(calc_engine SYSTEM PRIVATE
     ${CMAKE_SOURCE_DIR}/Libs/src/khicas
     ${CMAKE_SOURCE_DIR}/Libs/src/gmp/include
 )
+set_target_properties(calc_engine PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS OFF)
 target_compile_options(calc_engine PRIVATE
     -Os
     -mtune=arm926ej-s
@@ -220,7 +222,7 @@ list(APPEND SYS_SRCS
 add_subdirectory(third_party/micropython)
 add_executable(sys.elf ${SYS_SRCS} $<TARGET_OBJECTS:calc_engine>)
 
-set(LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/Script/sys_ld.script")
+set(LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/Script/sys_ld_pgo.script")
 target_link_options(sys.elf PRIVATE
     --specs=nano.specs
     -nostartfiles
